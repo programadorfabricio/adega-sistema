@@ -25,6 +25,9 @@ function calcular(caixa, vendas, movimentos) {
   return { porForma, totalVendas, qtdVendas: vendas.length, sangrias, suprimentos, esperado };
 }
 
+const corDif = (d) => (Math.abs(Number(d)) < 0.01 ? C.green : Number(d) > 0 ? C.blue : C.red);
+const textoDif = (d) => (Math.abs(Number(d)) < 0.01 ? "Bateu" : `${Number(d) > 0 ? "Sobrou" : "Faltou"} ${fmt(Math.abs(Number(d)))}`);
+
 // Quadro do dono: o que entrou em cada forma + a conta da gaveta (sangria já descontada)
 function ResumoEntradas({ troco, r, contado, diferenca }) {
   const linha = (l, v, cor, forte) => (
@@ -202,8 +205,6 @@ export default function Caixa({ usuario }) {
     suprimentos: cx.resumo?.suprimentos || 0, esperado: Number(cx.esperado_dinheiro || 0),
   });
 
-  const corDif = (d) => (Math.abs(Number(d)) < 0.01 ? C.green : Number(d) > 0 ? C.blue : C.red);
-  const textoDif = (d) => (Math.abs(Number(d)) < 0.01 ? "Bateu" : `${Number(d) > 0 ? "Sobrou" : "Faltou"} ${fmt(Math.abs(Number(d)))}`);
 
   if (indisponivel) return (
     <div>
