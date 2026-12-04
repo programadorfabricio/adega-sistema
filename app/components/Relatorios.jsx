@@ -5,20 +5,34 @@ import MonthPicker from "./shared/MonthPicker";
 import { partesDaVenda } from "./shared/pagamento";
 import { useRecarregar } from "./shared/recarregar.mjs";
 
+// Data de hoje no fuso do computador (adega fica aberta depois das 21h, quando o UTC já virou o dia)
+const hojeLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+
 export default function Relatorios() {
   const [vendas, setVendas] = useState([]);
   const [periodo, setPeriodo] = useState(today().slice(0, 7));
+  const [modo, setModo] = useState("mes");          // "mes" ou "dia"
+  const [dia, setDia] = useState(hojeLocal());
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async (silencioso = false) => {
     if (!silencioso) setLoading(true);
-    const inicio = periodo + "-01";
-    const fim = new Date(periodo + "-01");
-    fim.setMonth(fim.getMonth() + 1);
-    const { data } = await supabase.from("vendas").select("*, venda_itens(*)").eq("status", "concluida").gte("created_at", inicio).lt("created_at", fim.toISOString().split("T")[0]).order("created_at", { ascending: false });
+    let q = supabase.from("vendas").select("*, venda_itens(*)").eq("status", "concluida");
+    if (modo === "dia") {
+      // dia inteiro no horário local da loja
+      const ini = new Date(dia + "T00:00:00");
+      const fimDia = new Date(ini); fimDia.setDate(fimDia.getDate() + 1);
+      q = q.gte("created_at", ini.toISOString()).lt("created_at", fimDia.toISOString());
+    } else {
+      const inicio = periodo + "-01";
+      const fim = new Date(periodo + "-01");
+      fim.setMonth(fim.getMonth() + 1);
+      q = q.gte("created_at", inicio).lt("created_at", fim.toISOString().split("T")[0]);
+    }
+    const { data } = await q.order("created_at", { ascending: false });
     setVendas(data || []);
     setLoading(false);
-  }, [periodo]);
+  }, [periodo, modo, dia]);
   useRecarregar(() => load(true));
 
   useEffect(() => { load(); }, [load]);
@@ -85,7 +99,14 @@ export default function Relatorios() {
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
         <div style={base.pageTitle}>Relatórios</div>
-        <MonthPicker value={periodo} onChange={setPeriodo} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <button style={base.btnSm(modo === "dia" && dia === hojeLocal() ? C.accent : C.card2, modo === "dia" && dia === hojeLocal() ? "#000" : C.text)} onClick={() => { setModo("dia"); setDia(hojeLocal()); }}>📅 Hoje</button>
+          <button style={base.btnSm(modo === "dia" && dia !== hojeLocal() ? C.accent : C.card2, modo === "dia" && dia !== hojeLocal() ? "#000" : C.text)} onClick={() => setModo("dia")}>Por dia</button>
+          <button style={base.btnSm(modo === "mes" ? C.accent : C.card2, modo === "mes" ? "#000" : C.text)} onClick={() => setModo("mes")}>Por mês</button>
+          {modo === "dia"
+            ? <input type="date" style={{ ...base.input, width: 160 }} value={dia} max={hojeLocal()} onChange={e => e.target.value && setDia(e.target.value)} />
+            : <MonthPicker value={periodo} onChange={setPeriodo} />}
+        </div>
       </div>
 
       {loading && <div style={{ ...base.card, textAlign: "center", color: C.muted, padding: 40 }}>Carregando...</div>}
