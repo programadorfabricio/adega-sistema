@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback, useRef, useDeferredValue, useMemo } from "react";
 import CadernoCodigos, { imprimirFolha, abrirFolhaEmAba } from "./CadernoCodigos";
 import { codigoInterno } from "./shared/codigos.mjs";
-import { supabase, C, base, fmt, SCHEMA, semEstoque, resumoNomes } from "./shared/constants";
+import { supabase, C, base, fmt, SCHEMA, semEstoque, resumoNomes, PEDIDO_ONLINE } from "./shared/constants";
 import { temVolume, textoGarrafa, unidadeFracao } from "./shared/estoque";
 import { custoDoProduto, margem } from "./shared/custo";
 import { useRecarregar } from "./shared/recarregar.mjs";
@@ -231,7 +231,7 @@ export default function Estoque() {
 
   const abrirEdicao = async (p) => {
     setEditModal(p);
-    setEditForm({ nome: p.nome, categoria: p.categoria, preco: p.preco, estoque_atual: p.estoque_atual ?? 0, estoque_minimo: p.estoque_minimo, unidade: p.unidade, controla_estoque: p.controla_estoque !== false, ...("volume_ml" in p ? { volume_ml: p.volume_ml ?? "" } : {}), ...("fracao_unidade" in p ? { fracao_unidade: unidadeFracao(p) } : {}), ...("preco_custo" in p ? { preco_custo: p.preco_custo ?? "" } : {}), ...("codigo_barras" in p ? { codigo_barras: p.codigo_barras ?? "" } : {}) });
+    setEditForm({ nome: p.nome, categoria: p.categoria, preco: p.preco, estoque_atual: p.estoque_atual ?? 0, estoque_minimo: p.estoque_minimo, unidade: p.unidade, controla_estoque: p.controla_estoque !== false, ...("volume_ml" in p ? { volume_ml: p.volume_ml ?? "" } : {}), ...("fracao_unidade" in p ? { fracao_unidade: unidadeFracao(p) } : {}), ...("preco_custo" in p ? { preco_custo: p.preco_custo ?? "" } : {}), ...("codigo_barras" in p ? { codigo_barras: p.codigo_barras ?? "" } : {}), ...("fora_cardapio" in p ? { fora_cardapio: !!p.fora_cardapio } : {}) });
     setErroEdit(""); setConflitoBarras(null); setJuntar(null); setMsgJuntar("");
     setReceita([]);
     const { data, error } = await supabase.from("produto_insumos").select("insumo_id, quantidade").eq("produto_id", p.id);
@@ -441,6 +441,14 @@ export default function Estoque() {
                   Controlar estoque <span style={{ color: C.muted, fontSize: 11 }}>(desmarque pra copão, drinks e combos)</span>
                 </label>
               </div>
+              {PEDIDO_ONLINE && "fora_cardapio" in editForm && (
+                <div style={{ display: "flex", alignItems: "flex-end" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, color: C.text, fontSize: 13, cursor: "pointer", paddingBottom: 10 }}>
+                    <input type="checkbox" checked={!editForm.fora_cardapio} onChange={e => setEditForm({ ...editForm, fora_cardapio: !e.target.checked })} />
+                    Aparece no cardápio online <span style={{ color: C.muted, fontSize: 11 }}>(desmarque pra bala, dose etc.)</span>
+                  </label>
+                </div>
+              )}
               <div>
                 <label style={base.label}>Categoria</label>
                 <select style={base.select} value={editForm.categoria} onChange={e => setEditForm({ ...editForm, categoria: e.target.value })}>

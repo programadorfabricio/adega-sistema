@@ -22,6 +22,7 @@ begin
   execute format('alter table %I.entregas add column if not exists origem text not null default %L', alvo, 'balcao');
   execute format('alter table %I.entregas add column if not exists motivo_recusa text', alvo);
   execute format('alter table %I.configuracoes add column if not exists pedido_online_aberto boolean not null default true', alvo);
+  execute format('alter table %I.produtos add column if not exists fora_cardapio boolean not null default false', alvo);
   -- O botão "Recebendo pedidos" grava em configuracoes; garante a mesma permissão das outras tabelas
   if not exists (select 1 from pg_policies where schemaname = alvo and tablename = 'configuracoes' and cmd in ('ALL', 'UPDATE')) then
     execute format('create policy acesso_app_config on %I.configuracoes for all using (true) with check (true)', alvo);
@@ -164,7 +165,7 @@ begin
              'controla_estoque', p.controla_estoque, 'estoque_atual', p.estoque_atual)
              order by p.categoria, p.nome)
            from produtos p
-           where p.ativo and p.preco > 0
+           where p.ativo and p.preco > 0 and not p.fora_cardapio
              and (p.controla_estoque = false or p.estoque_atual > 0)),
           '[]'::jsonb))
     $fn$;
