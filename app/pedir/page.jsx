@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { supabase, C, base, fmt, MARCA, ESCALA, PEDIDO_ONLINE, semEstoque } from "../components/shared/constants";
 import LogoMarca from "../components/shared/LogoMarca";
-import { adicionar, alterarQtd, totais, lerCliente, salvarCliente } from "./carrinho.mjs";
+import { adicionar, alterarQtd, totais, lerCliente, salvarCliente, textoPedidoWhats } from "./carrinho.mjs";
 import { FORMAS, NaoEncontrada } from "./ui";
 import { lerCardapio } from "./cardapio.mjs";
 import { useRecarregar } from "../components/shared/recarregar.mjs";
@@ -85,6 +85,14 @@ function Cardapio() {
       setEnviando(false);
       return setErro(error?.message || "Não foi possível enviar. Tente de novo.");
     }
+    // guarda o resumo pra tela de acompanhamento montar a mensagem do WhatsApp
+    try {
+      const formaNome = FORMAS.find(f => f.value === form.forma_pagamento)?.label || form.forma_pagamento;
+      sessionStorage.setItem(`pedido-whats-${data.id}`, textoPedidoWhats({
+        numero: data.numero ?? "", carrinho, taxa, formaNome,
+        cliente: { ...form, troco_para: form.forma_pagamento === "dinheiro" ? form.troco_para : "" },
+      }));
+    } catch {}
     router.push(`/pedir/acompanhar?id=${data.id}`);
   };
 

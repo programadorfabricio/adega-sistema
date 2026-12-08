@@ -45,3 +45,19 @@ test("salvarCliente e lerCliente guardam os dados", () => {
   assert.deepEqual(lerCliente(), { nome: "Ana", telefone: "19999990000" });
   delete globalThis.localStorage;
 });
+
+test("textoPedidoWhats monta o resumo do pedido", async () => {
+  const { textoPedidoWhats } = await import("../app/pedir/carrinho.mjs");
+  const txt = textoPedidoWhats({
+    numero: 12, taxa: 5, formaNome: "💵 Dinheiro",
+    carrinho: [{ produto_id: "a", nome: "Heineken 600", preco: 12, quantidade: 2 }, { produto_id: "b", nome: "Gelo", preco: 8, quantidade: 1 }],
+    cliente: { nome: "Ana", endereco: "Rua 1, 10", bairro: "Centro", troco_para: "50" },
+  });
+  assert.match(txt, /\*Pedido #12\*/);
+  assert.match(txt, /2x Heineken 600 — R\$ 24,00/);
+  assert.match(txt, /Entrega: R\$ 5,00/);
+  assert.match(txt, /\*Total: R\$ 37,00\*/);
+  assert.match(txt, /troco para 50/);
+  assert.match(txt, /Endereço: Rua 1, 10 — Centro/);
+  assert.doesNotMatch(txt, /Referência/);
+});

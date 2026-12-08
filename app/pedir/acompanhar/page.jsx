@@ -49,7 +49,13 @@ function Acompanhar() {
 
   const nomeLoja = loja.nome || MARCA.nome;
   const whats = (loja.telefone || "").replace(/\D/g, "");
-  const linkWhats = whats ? `https://wa.me/${whats.length <= 11 ? "55" + whats : whats}?text=${encodeURIComponent(`Olá! Sobre o meu pedido #${pedido?.numero ?? ""}`)}` : "";
+  // resumo completo do pedido (gravado na hora de pedir, neste aparelho)
+  let resumo = "";
+  try { resumo = sessionStorage.getItem(`pedido-whats-${id}`) || ""; } catch {}
+  if (resumo && pedido?.numero != null) resumo = resumo.replace(/^\*Pedido #[^*]*\*/, `*Pedido #${pedido.numero}*`);
+  if (resumo && pedido?.total != null) resumo = resumo.replace(/\*Total: [^*]*\*/, `*Total: R$ ${Number(pedido.total).toFixed(2).replace(".", ",")}*`);
+  const textoWhats = resumo || `Olá! Sobre o meu pedido #${pedido?.numero ?? ""}`;
+  const linkWhats = whats ? `https://wa.me/${whats.length <= 11 ? "55" + whats : whats}?text=${encodeURIComponent(textoWhats)}` : "";
 
   const pagina = { minHeight: "100vh", background: C.bg, color: C.text, fontFamily: "'Outfit', sans-serif" };
   const miolo = { maxWidth: 480, margin: "0 auto", padding: "24px 16px", zoom: ESCALA !== 1 ? ESCALA : undefined };
@@ -102,7 +108,7 @@ function Acompanhar() {
 
             <div style={{ fontSize: 12, color: C.muted, textAlign: "center", margin: "14px 0" }}>Esta tela atualiza sozinha.</div>
             <div style={{ display: "grid", gap: 10 }}>
-              {linkWhats && <a href={linkWhats} target="_blank" rel="noreferrer" style={{ ...base.btn(C.green, "#fff"), textAlign: "center", textDecoration: "none" }}>💬 Falar com a adega no WhatsApp</a>}
+              {linkWhats && <a href={linkWhats} target="_blank" rel="noreferrer" style={{ ...base.btn(C.green, "#fff"), textAlign: "center", textDecoration: "none" }}>{resumo ? "📲 Enviar o pedido no WhatsApp da adega" : "💬 Falar com a adega no WhatsApp"}</a>}
               <a href="/pedir" style={{ ...base.btnOutline, textAlign: "center", textDecoration: "none" }}>Fazer outro pedido</a>
             </div>
           </>

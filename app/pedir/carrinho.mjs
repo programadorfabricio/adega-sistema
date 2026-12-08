@@ -31,3 +31,24 @@ export function lerCliente() {
 export function salvarCliente(dados) {
   try { localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch { /* sem armazenamento */ }
 }
+
+// Texto do pedido pra mandar no WhatsApp da adega
+export function textoPedidoWhats({ numero, carrinho, taxa = 0, cliente = {}, formaNome = "" }) {
+  const br = (n) => "R$ " + Number(n || 0).toFixed(2).replace(".", ",");
+  const t = totais(carrinho, taxa);
+  const linhas = [
+    `*Pedido #${numero}* (feito pelo cardápio online)`,
+    "",
+    ...carrinho.map(i => `${i.quantidade}x ${i.nome} — ${br(i.preco * i.quantidade)}`),
+    "",
+    Number(taxa) > 0 ? `Entrega: ${br(taxa)}` : null,
+    `*Total: ${br(t.total)}*`,
+    `Pagamento: ${formaNome}${cliente.troco_para ? ` (troco para ${cliente.troco_para})` : ""}`,
+    "",
+    `Nome: ${cliente.nome || ""}`,
+    `Endereço: ${cliente.endereco || ""}${cliente.bairro ? ` — ${cliente.bairro}` : ""}`,
+    cliente.referencia ? `Referência: ${cliente.referencia}` : null,
+    cliente.observacao ? `Obs: ${cliente.observacao}` : null,
+  ];
+  return linhas.filter(l => l !== null).join("\n");
+}
