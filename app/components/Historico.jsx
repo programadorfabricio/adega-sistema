@@ -92,6 +92,22 @@ export default function Historico() {
       : "✅ Pagamento alterado. O caixa aberto já mostra a forma certa.");
   };
 
+  // Cancela uma venda (ex.: venda de teste ou lançada errada): sai do caixa e dos relatórios, estoque volta
+  const cancelarVenda = async (v) => {
+    if (!window.confirm(`Cancelar a venda de ${fmt(v.total)}? Ela sai do caixa e dos relatórios, e os produtos voltam pro estoque.`)) return;
+    const { data: itensVenda } = await supabase.from("venda_itens").select("produto_id, quantidade").eq("venda_id", v.id);
+    const { error } = await supabase.from("vendas").update({ status: "cancelada" }).eq("id", v.id).eq("status", "concluida");
+    if (error) { setMsgPag("Não foi possível cancelar: " + error.message); return; }
+    await movimentarEstoque(itensVenda || [], +1, v.numero ? `venda #${v.numero} cancelada` : "venda cancelada");
+    const { data: cx } = await supabase.from("caixas").select("id").eq("status", "fechado")
+      .lte("aberto_em", v.created_at).gte("fechado_em", v.created_at).limit(1);
+    setVendas(vs => vs.filter(x => x.id !== v.id));
+    setSelected(null);
+    window.alert(cx?.length
+      ? "✅ Venda cancelada e estoque devolvido. Atenção: o caixa desse dia já foi fechado, então o fechamento impresso não muda."
+      : "✅ Venda cancelada. Saiu do caixa aberto e os produtos voltaram pro estoque.");
+  };
+
   const loadVendas = useCallback(async () => {
     const { data } = await supabase.from("vendas").select("*").eq("status", "concluida").order("created_at", { ascending: false }).limit(50);
     setVendas(data || []);
@@ -263,7 +279,10 @@ export default function Historico() {
                                   <button style={{ ...base.btnSm(C.card, C.muted), marginTop: 8 }} onClick={() => setTrocandoPag(null)}>Cancelar</button>
                                 </div>
                               ) : (
-                                <button style={base.btnSm(C.card, C.text)} onClick={() => { setMsgPag(""); setTrocandoPag(v.id); }}>✏️ Alterar forma de pagamento</button>
+                                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                                  <button style={base.btnSm(C.card, C.text)} onClick={() => { setMsgPag(""); setTrocandoPag(v.id); }}>✏️ Alterar forma de pagamento</button>
+                                  <button style={base.btnSm(C.card, C.red)} onClick={() => { setMsgPag(""); cancelarVenda(v); }}>🗑️ Cancelar venda</button>
+                                </div>
                               )}
                             </div>
                           </div>
