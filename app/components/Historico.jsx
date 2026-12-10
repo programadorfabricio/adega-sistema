@@ -99,6 +99,8 @@ export default function Historico() {
     const { error } = await supabase.from("vendas").update({ status: "cancelada" }).eq("id", v.id).eq("status", "concluida");
     if (error) { setMsgPag("Não foi possível cancelar: " + error.message); return; }
     await movimentarEstoque(itensVenda || [], +1, v.numero ? `venda #${v.numero} cancelada` : "venda cancelada");
+    // estorno no financeiro (a venda tinha lançado uma entrada)
+    await supabase.from("financeiro").insert({ tipo: "saida", descricao: `Venda cancelada${v.numero ? ` #${v.numero}` : ""} (${new Date(v.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})`, valor: Number(v.total), categoria: "venda" });
     const { data: cx } = await supabase.from("caixas").select("id").eq("status", "fechado")
       .lte("aberto_em", v.created_at).gte("fechado_em", v.created_at).limit(1);
     setVendas(vs => vs.filter(x => x.id !== v.id));
