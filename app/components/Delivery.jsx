@@ -6,6 +6,7 @@ import PedidosOnline from "./delivery/PedidosOnline";
 import { movimentarEstoque } from "./shared/estoque";
 import { inserirItensVenda } from "./shared/custo";
 import { useRecarregar } from "./shared/recarregar.mjs";
+import { imprimirTexto } from "./shared/cupom";
 
 const STATUS = {
   preparando: { label: "Preparando", icon: "🟡", cor: "#f5c000" },
@@ -47,6 +48,31 @@ const textoMotoboy = (e) => {
     `Total a receber: ${fmt(e.total)}`,
     `Pagamento: ${PAGAMENTOS[e.forma_pagamento] || e.forma_pagamento}`,
     e.forma_pagamento === "dinheiro" && e.troco_para ? `Troco pra ${fmt(e.troco_para)} → levar ${fmt(Number(e.troco_para) - Number(e.total))}` : null,
+    e.observacao ? `Obs: ${e.observacao}` : null,
+  ];
+  return linhas.filter(l => l !== null).join("\n");
+};
+
+// Comanda impressa do pedido (pra separar e mandar junto com o motoboy)
+const textoComanda = (e) => {
+  const linhas = [
+    MARCA.nome,
+    `PEDIDO #${e.numero}  ${new Date(e.created_at || Date.now()).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`,
+    "--------------------------------",
+    `Cliente: ${e.cliente_nome || ""}`,
+    e.telefone ? `Tel: ${e.telefone}` : null,
+    `End: ${e.endereco || "-"}${e.bairro ? ` - ${e.bairro}` : ""}`,
+    e.referencia ? `Ref: ${e.referencia}` : null,
+    "--------------------------------",
+    ...(e.itens || []).map(i => {
+      const pu = Number(i.preco_unitario ?? i.preco ?? 0);
+      return pu > 0 ? `${i.quantidade}x ${i.nome_produto}  ${fmt(pu * Number(i.quantidade))}` : `${i.quantidade}x ${i.nome_produto}`;
+    }),
+    "--------------------------------",
+    Number(e.taxa_entrega) > 0 ? `Entrega: ${fmt(e.taxa_entrega)}` : null,
+    `TOTAL: ${fmt(e.total)}`,
+    `Pagamento: ${PAGAMENTOS[e.forma_pagamento] || e.forma_pagamento || "-"}`,
+    e.forma_pagamento === "dinheiro" && e.troco_para ? `Troco pra ${fmt(e.troco_para)} -> levar ${fmt(Number(e.troco_para) - Number(e.total))}` : null,
     e.observacao ? `Obs: ${e.observacao}` : null,
   ];
   return linhas.filter(l => l !== null).join("\n");
@@ -389,6 +415,7 @@ export default function Delivery() {
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {st === "preparando" && <button style={base.btnSm(C.blue, "#fff")} onClick={() => pedirEntregador(e)}>🛵 Saiu</button>}
                           <button style={base.btnSm(C.green, "#fff")} onClick={() => abrirFinalizar(e)}>✅ Entregue</button>
+                          <button style={base.btnSm(C.card, C.text)} onClick={() => imprimirTexto(`Pedido #${e.numero}`, textoComanda(e))}>🖨️ Imprimir</button>
                           <button style={base.btnSm(C.card, C.text)} onClick={() => copiarMotoboy(e)}>📋 Motoboy</button>
                           {e.telefone && <button style={base.btnSm(C.card, C.text)} onClick={() => avisarCliente(e)}>💬 Avisar</button>}
                           <button style={base.btnSm(C.card, C.red)} onClick={() => cancelar(e)}>Cancelar</button>
