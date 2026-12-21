@@ -132,7 +132,9 @@ export default function VendaRapida({ setPage }) {
       const ex = c.find(i => i.chave === chave);
       if (ex) return c.map(i => i.chave === chave ? { ...i, quantidade: i.quantidade + 1, subtotal: (i.quantidade + 1) * i.preco_unitario } : i);
       return [...c, { chave, produto_id: p.id, nome_produto: nomeItem, quantidade: 1, preco_unitario: precoItem, subtotal: precoItem,
-        ...(escolha ? { energetico: { produto_id: escolha.produto.id, quantidade: escolha.quantidade } } : {}) }];
+        ...(escolha ? { energetico: escolha.tipo === "redbull"
+          ? { latas: escolha.latas.map(l => ({ produto_id: l.produto.id, quantidade: l.quantidade })) }
+          : { produto_id: escolha.produto.id, quantidade: escolha.quantidade } } : {}) }];
     });
     setUltimoAdicionado(nomeItem);
     setTimeout(() => setUltimoAdicionado(null), 1500);
