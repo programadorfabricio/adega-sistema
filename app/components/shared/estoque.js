@@ -56,14 +56,21 @@ export async function movimentarEstoque(itens, sinal = -1, motivo = "") {
 
   // Combo com energético escolhido: a escolha vem em item.energetico (venda)
   // ou embutida no nome gravado (cancelamento/troca). Ela substitui o
-  // energético genérico da receita pelo item que saiu de verdade.
+  // energético genérico da receita pelo que saiu de verdade — pode ser
+  // mais de um item (Red Bull misturado por sabor).
+  // escolhas: item -> [{ produto_id, quantidade }]
   const escolhas = new Map();
   const nomesParaResolver = [];
   for (const item of lista) {
-    if (item.energetico?.produto_id) escolhas.set(item, { produto_id: item.energetico.produto_id, quantidade: Number(item.energetico.quantidade) || 1 });
-    else {
-      const lida = lerEnergeticoDoNome(item.nome_produto);
-      if (lida) nomesParaResolver.push({ item, ...lida });
+    if (Array.isArray(item.energetico?.latas) && item.energetico.latas.length) {
+      escolhas.set(item, item.energetico.latas
+        .filter(l => l?.produto_id && Number(l.quantidade) > 0)
+        .map(l => ({ produto_id: l.produto_id, quantidade: Number(l.quantidade) })));
+    } else if (item.energetico?.produto_id) {
+      escolhas.set(item, [{ produto_id: item.energetico.produto_id, quantidade: Number(item.energetico.quantidade) || 1 }]);
+    } else {
+      const lidas = lerEnergeticoDoNome(item.nome_produto);
+      if (lidas) lidas.forEach(l => nomesParaResolver.push({ item, ...l }));
     }
   }
   let nomePorInsumo = {};
@@ -72,7 +79,12 @@ export async function movimentarEstoque(itens, sinal = -1, motivo = "") {
     if (nomesParaResolver.length) {
       const { data: achados } = await supabase.from("produtos").select("id, nome").in("nome", [...new Set(nomesParaResolver.map(n => n.nome))]);
       const idPorNome = Object.fromEntries((achados || []).map(p => [p.nome, p.id]));
-      nomesParaResolver.forEach(n => { if (idPorNome[n.nome]) escolhas.set(n.item, { produto_id: idPorNome[n.nome], quantidade: n.quantidade }); });
+      nomesParaResolver.forEach(n => {
+        if (!idPorNome[n.nome]) return;
+        const atual = escolhas.get(n.item) || [];
+        atual.push({ produto_id: idPorNome[n.nome], quantidade: n.quantidade });
+        escolhas.set(n.item, atual);
+      });
     }
     if (insumoIdsReceita.length) {
       const { data: insumos } = await supabase.from("produtos").select("id, nome").in("id", insumoIdsReceita);
@@ -87,19 +99,22 @@ export async function movimentarEstoque(itens, sinal = -1, motivo = "") {
   for (const item of lista) {
     const rec = receitas[item.produto_id];
     const escolha = escolhas.get(item);
+    const somarEscolha = () => (escolha || []).forEach(e => {
+      insumoIds.add(e.produto_id);
+      somar(e.produto_id, "receita", e.quantidade * Number(item.quantidade));
+    });
     if (rec?.length) {
       let substituiu = false;
       rec.forEach(x => {
-        if (escolha && !substituiu && ehEnergeticoGenerico(nomePorInsumo[x.insumo_id])) {
+        if (escolha?.length && !substituiu && ehEnergeticoGenerico(nomePorInsumo[x.insumo_id])) {
           substituiu = true;
-          insumoIds.add(escolha.produto_id);
-          somar(escolha.produto_id, "receita", escolha.quantidade * Number(item.quantidade));
+          somarEscolha();
         } else {
           insumoIds.add(x.insumo_id);
           somar(x.insumo_id, "receita", Number(x.quantidade) * Number(item.quantidade));
         }
       });
-      if (escolha && !substituiu) { insumoIds.add(escolha.produto_id); somar(escolha.produto_id, "receita", escolha.quantidade * Number(item.quantidade)); }
+      if (escolha?.length && !substituiu) somarEscolha();
     } else somar(item.produto_id, "un", Number(item.quantidade));
   }
 
