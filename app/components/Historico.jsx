@@ -48,7 +48,7 @@ export default function Historico() {
 
     // estoque: devolve o que estava lançado e baixa o que saiu de verdade
     const motivo = v.numero ? `troca na venda #${v.numero}` : "troca em venda";
-    await movimentarEstoque([{ produto_id: item.produto_id, quantidade: Number(item.quantidade) }], +1, motivo);
+    await movimentarEstoque([{ produto_id: item.produto_id, nome_produto: item.nome_produto, quantidade: Number(item.quantidade) }], +1, motivo);
     await movimentarEstoque([{ produto_id: prod.id, quantidade: q }], -1, motivo);
 
     // novo total da venda
@@ -95,7 +95,7 @@ export default function Historico() {
   // Cancela uma venda (ex.: venda de teste ou lançada errada): sai do caixa e dos relatórios, estoque volta
   const cancelarVenda = async (v) => {
     if (!window.confirm(`Cancelar a venda de ${fmt(v.total)}? Ela sai do caixa e dos relatórios, e os produtos voltam pro estoque.`)) return;
-    const { data: itensVenda } = await supabase.from("venda_itens").select("produto_id, quantidade").eq("venda_id", v.id);
+    const { data: itensVenda } = await supabase.from("venda_itens").select("produto_id, nome_produto, quantidade").eq("venda_id", v.id);
     const { error } = await supabase.from("vendas").update({ status: "cancelada" }).eq("id", v.id).eq("status", "concluida");
     if (error) { setMsgPag("Não foi possível cancelar: " + error.message); return; }
     await movimentarEstoque(itensVenda || [], +1, v.numero ? `venda #${v.numero} cancelada` : "venda cancelada");
