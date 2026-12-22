@@ -1,4 +1,5 @@
 import { supabase, semEstoque } from "./constants";
+import { ehEnergeticoGenerico, lerEnergeticoDoNome } from "./combo.mjs";
 
 // ─── BAIXA DE ESTOQUE (com dose fracionada) ───────────────
 // Produto com receita (ex.: Copão Red Label = 100 ml de Red Label + 1 Red Bull):
@@ -53,14 +54,68 @@ export async function movimentarEstoque(itens, sinal = -1, motivo = "") {
   if (!lista.length) return;
   const receitas = await carregarReceitas([...new Set(lista.map(i => i.produto_id))]);
 
+  // Combo com energético escolhido: a escolha vem em item.energetico (venda)
+  // ou embutida no nome gravado (cancelamento/troca). Ela substitui o
+  // energético genérico da receita pelo que saiu de verdade — pode ser
+  // mais de um item (Red Bull misturado por sabor).
+  // escolhas: item -> [{ produto_id, quantidade }]
+  const escolhas = new Map();
+  const nomesParaResolver = [];
+  for (const item of lista) {
+    if (Array.isArray(item.energetico?.latas) && item.energetico.latas.length) {
+      escolhas.set(item, item.energetico.latas
+        .filter(l => l?.produto_id && Number(l.quantidade) > 0)
+        .map(l => ({ produto_id: l.produto_id, quantidade: Number(l.quantidade) })));
+    } else if (item.energetico?.produto_id) {
+      escolhas.set(item, [{ produto_id: item.energetico.produto_id, quantidade: Number(item.energetico.quantidade) || 1 }]);
+    } else {
+      const lidas = lerEnergeticoDoNome(item.nome_produto);
+      if (lidas) lidas.forEach(l => nomesParaResolver.push({ item, ...l }));
+    }
+  }
+  let nomePorInsumo = {};
+  const insumoIdsReceita = [...new Set(Object.values(receitas).flat().map(x => x.insumo_id))];
+  if (escolhas.size || nomesParaResolver.length) {
+    if (nomesParaResolver.length) {
+      const { data: achados } = await supabase.from("produtos").select("id, nome").in("nome", [...new Set(nomesParaResolver.map(n => n.nome))]);
+      const idPorNome = Object.fromEntries((achados || []).map(p => [p.nome, p.id]));
+      nomesParaResolver.forEach(n => {
+        if (!idPorNome[n.nome]) return;
+        const atual = escolhas.get(n.item) || [];
+        atual.push({ produto_id: idPorNome[n.nome], quantidade: n.quantidade });
+        escolhas.set(n.item, atual);
+      });
+    }
+    if (insumoIdsReceita.length) {
+      const { data: insumos } = await supabase.from("produtos").select("id, nome").in("id", insumoIdsReceita);
+      nomePorInsumo = Object.fromEntries((insumos || []).map(p => [p.id, p.nome]));
+    }
+  }
+
   // Soma o que mexer em cada produto: un = vendido direto, receita = usado como insumo
   const mov = {};
   const somar = (id, campo, q) => { mov[id] ||= { un: 0, receita: 0 }; mov[id][campo] += q; };
   const insumoIds = new Set();
   for (const item of lista) {
     const rec = receitas[item.produto_id];
-    if (rec?.length) rec.forEach(x => { insumoIds.add(x.insumo_id); somar(x.insumo_id, "receita", Number(x.quantidade) * Number(item.quantidade)); });
-    else somar(item.produto_id, "un", Number(item.quantidade));
+    const escolha = escolhas.get(item);
+    const somarEscolha = () => (escolha || []).forEach(e => {
+      insumoIds.add(e.produto_id);
+      somar(e.produto_id, "receita", e.quantidade * Number(item.quantidade));
+    });
+    if (rec?.length) {
+      let substituiu = false;
+      rec.forEach(x => {
+        if (escolha?.length && !substituiu && ehEnergeticoGenerico(nomePorInsumo[x.insumo_id])) {
+          substituiu = true;
+          somarEscolha();
+        } else {
+          insumoIds.add(x.insumo_id);
+          somar(x.insumo_id, "receita", Number(x.quantidade) * Number(item.quantidade));
+        }
+      });
+      if (escolha?.length && !substituiu) somarEscolha();
+    } else somar(item.produto_id, "un", Number(item.quantidade));
   }
 
   const ids = Object.keys(mov);

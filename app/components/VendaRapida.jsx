@@ -10,6 +10,8 @@ import { useRecarregar } from "./shared/recarregar.mjs";
 import { imprimirCupom } from "./shared/cupom";
 import EscolherFiado from "./shared/EscolherFiado";
 import EscolherDose, { ehSeletorDose, opcoesDose } from "./shared/EscolherDose";
+import EscolherEnergetico from "./shared/EscolherEnergetico";
+import { ehCombo, opcoesEnergetico, precoComboComEnergetico, nomeItemCombo } from "./shared/combo.mjs";
 import { garantirFiado, lancarItensNoFiado } from "./shared/fiado";
 
 // ─── HOOK LEITOR AUTOMÁTICO ───────────────────────────────
@@ -59,6 +61,7 @@ export default function VendaRapida({ setPage }) {
   const [perguntaImprimir, setPerguntaImprimir] = useState(null); // dados da venda recém-finalizada
   const [modalFiado, setModalFiado] = useState(false);
   const [escolhaDose, setEscolhaDose] = useState(null); // { seletor, opcoes }
+  const [escolhaCombo, setEscolhaCombo] = useState(null); // { combo, opcoes }
   const [catAberta, setCatAberta] = useState({}); // categorias com "ver todos" aberto
   const [erroFiado, setErroFiado] = useState("");
   const [lancandoFiado, setLancandoFiado] = useState(false);
@@ -107,23 +110,33 @@ export default function VendaRapida({ setPage }) {
 
   const [ultimoAdicionado, setUltimoAdicionado] = useState(null);
 
-  const add = (p) => {
+  const add = (p, escolha = null) => {
+    if (!escolha && ehCombo(p)) {
+      const opcoes = opcoesEnergetico(produtos);
+      if (opcoes.length) { setEscolhaCombo({ combo: p, opcoes }); return; }
+    }
     if (ehSeletorDose(p)) {
       const opcoes = opcoesDose(p, produtos);
       if (opcoes.length) { setEscolhaDose({ seletor: p, opcoes }); return; }
     }
-    const noCarrinho = carrinho.find(i => i.produto_id === p.id);
+    const nomeItem = escolha ? nomeItemCombo(p, escolha) : p.nome;
+    const precoItem = escolha ? precoComboComEnergetico(p.preco, escolha) : p.preco;
+    const chave = escolha ? `${p.id}|${nomeItem}` : p.id;
+    const noCarrinho = carrinho.find(i => i.chave === chave);
     if (!semEstoque(p) && !VENDER_SEM_ESTOQUE) {
       const avisar = (msg) => { setScanFeedback({ tipo: "erro", msg }); setTimeout(() => setScanFeedback(null), 4000); };
       if (p.estoque_atual <= 0) return avisar(`${p.nome} está com estoque 0. Lance a quantidade em Estoque → ✏️ Editar.`);
       if (noCarrinho && noCarrinho.quantidade >= p.estoque_atual) return avisar(`${p.nome}: só tem ${p.estoque_atual} no estoque.`);
     }
     setCarrinho(c => {
-      const ex = c.find(i => i.produto_id === p.id);
-      if (ex) return c.map(i => i.produto_id === p.id ? { ...i, quantidade: i.quantidade + 1, subtotal: (i.quantidade + 1) * i.preco_unitario } : i);
-      return [...c, { produto_id: p.id, nome_produto: p.nome, quantidade: 1, preco_unitario: p.preco, subtotal: p.preco }];
+      const ex = c.find(i => i.chave === chave);
+      if (ex) return c.map(i => i.chave === chave ? { ...i, quantidade: i.quantidade + 1, subtotal: (i.quantidade + 1) * i.preco_unitario } : i);
+      return [...c, { chave, produto_id: p.id, nome_produto: nomeItem, quantidade: 1, preco_unitario: precoItem, subtotal: precoItem,
+        ...(escolha ? { energetico: escolha.tipo === "redbull"
+          ? { latas: escolha.latas.map(l => ({ produto_id: l.produto.id, quantidade: l.quantidade })) }
+          : { produto_id: escolha.produto.id, quantidade: escolha.quantidade } } : {}) }];
     });
-    setUltimoAdicionado(p.nome);
+    setUltimoAdicionado(nomeItem);
     setTimeout(() => setUltimoAdicionado(null), 1500);
   };
 
@@ -142,11 +155,12 @@ export default function VendaRapida({ setPage }) {
 
   useBarcodeListener(handleScan);
 
-  const changeQtd = (id, qtd) => {
-    if (qtd < 1) return setCarrinho(c => c.filter(i => i.produto_id !== id));
-    const prod = produtos.find(p => p.id === id);
+  const changeQtd = (chave, qtd) => {
+    if (qtd < 1) return setCarrinho(c => c.filter(i => i.chave !== chave));
+    const item = carrinho.find(i => i.chave === chave);
+    const prod = produtos.find(p => p.id === item?.produto_id);
     if (prod && !semEstoque(prod) && qtd > prod.estoque_atual) return;
-    setCarrinho(c => c.map(i => i.produto_id === id ? { ...i, quantidade: qtd, subtotal: qtd * i.preco_unitario } : i));
+    setCarrinho(c => c.map(i => i.chave === chave ? { ...i, quantidade: qtd, subtotal: qtd * i.preco_unitario } : i));
   };
 
   // Carrinho vai pro fiado (aba Fiado das Comandas). Não entra no caixa agora: entra quando o cliente pagar.
@@ -203,6 +217,11 @@ export default function VendaRapida({ setPage }) {
         <EscolherDose seletor={escolhaDose.seletor} opcoes={escolhaDose.opcoes}
           onEscolher={o => { setEscolhaDose(null); add(o); }} onCancelar={() => setEscolhaDose(null)} />
       )}
+      {escolhaCombo && (
+        <EscolherEnergetico combo={escolhaCombo.combo} opcoes={escolhaCombo.opcoes}
+          onEscolher={e => { const combo = escolhaCombo.combo; setEscolhaCombo(null); add(combo, e); }}
+          onCancelar={() => setEscolhaCombo(null)} />
+      )}
       {modalFiado && (
         <EscolherFiado
           titulo="Pendurar no fiado"
@@ -258,8 +277,7 @@ export default function VendaRapida({ setPage }) {
                   <div style={base.sectionTitle}>📦 {cat}</div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 8 }}>
                     {itens.map(p => {
-                      const noCarrinho = carrinho.find(i => i.produto_id === p.id);
-                      const qtdCarrinho = noCarrinho ? noCarrinho.quantidade : 0;
+                      const qtdCarrinho = carrinho.filter(i => i.produto_id === p.id).reduce((a, i) => a + i.quantidade, 0);
                       const disponivelReal = p.estoque_atual - qtdCarrinho;
                       const livre = semEstoque(p);
                       const esgotado = !livre && disponivelReal <= 0 && !VENDER_SEM_ESTOQUE;
@@ -291,12 +309,12 @@ export default function VendaRapida({ setPage }) {
           {carrinho.length === 0 && <div style={{ color: C.muted, fontSize: 13, textAlign: "center", padding: "32px 0" }}>Selecione produtos ao lado</div>}
           <div style={{ maxHeight: 280, overflowY: "auto", marginBottom: 12 }}>
             {carrinho.map(i => (
-              <div key={i.produto_id} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <div key={i.chave} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <div style={{ flex: 1, fontSize: 13, color: C.text }}>{i.nome_produto}</div>
                 <div style={base.row}>
-                  <button onClick={() => changeQtd(i.produto_id, i.quantidade - 1)} style={{ ...base.btnSm(C.card2, C.muted), border: `1px solid ${C.border}` }}>−</button>
+                  <button onClick={() => changeQtd(i.chave, i.quantidade - 1)} style={{ ...base.btnSm(C.card2, C.muted), border: `1px solid ${C.border}` }}>−</button>
                   <span style={{ fontSize: 14, fontWeight: 700, minWidth: 20, textAlign: "center", color: C.text }}>{i.quantidade}</span>
-                  <button onClick={() => changeQtd(i.produto_id, i.quantidade + 1)} style={{ ...base.btnSm(C.card2, C.muted), border: `1px solid ${C.border}` }}>+</button>
+                  <button onClick={() => changeQtd(i.chave, i.quantidade + 1)} style={{ ...base.btnSm(C.card2, C.muted), border: `1px solid ${C.border}` }}>+</button>
                 </div>
                 <div style={{ fontSize: 13, color: C.accent, fontWeight: 700, minWidth: 70, textAlign: "right" }}>{fmt(i.subtotal)}</div>
               </div>
