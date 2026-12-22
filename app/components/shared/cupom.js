@@ -20,7 +20,7 @@ export function htmlCupom({ loja = {}, numero, itens, subtotal, desconto = 0, to
   return `<!doctype html><html><head><meta charset="utf-8"><title>Comprovante</title><style>
     @page { margin: 0; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Courier New', monospace; font-size: 12px; width: 72mm; padding: 4mm 3mm; color: #000; }
+    body { font-family: 'Courier New', monospace; font-size: 12px; width: 100%; max-width: 72mm; padding: 4mm 3mm; color: #000; }
     .c { text-align: center; } .b { font-weight: bold; }
     .l { border-top: 1px dashed #000; margin: 5px 0; }
     .r { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0; }
@@ -52,12 +52,12 @@ export async function imprimirCupom(venda) {
   imprimirHtml(html);
 }
 
-// Imprime um texto simples (ex.: fechamento de caixa) na impressora de cupom 80 mm.
+// Imprime um texto simples (ex.: fechamento de caixa) na impressora de cupom 58 ou 80 mm.
 export function imprimirTexto(titulo, texto) {
   const limpo = String(texto).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/^ +/gm, (m) => " ".repeat(m.length));
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
     @page { margin: 0; }
-    body { font-family: 'Courier New', monospace; font-size: 12px; width: 72mm; padding: 4mm 3mm; margin: 0; color: #000; white-space: pre-wrap; line-height: 1.35; }
+    body { font-family: 'Courier New', monospace; font-size: 12px; width: 100%; max-width: 72mm; padding: 4mm 3mm; margin: 0; color: #000; white-space: pre-wrap; line-height: 1.35; }
   </style></head><body>${esc(limpo)}\n\n.</body></html>`;
   imprimirHtml(html);
 }
