@@ -116,6 +116,7 @@ export default function VendaRapida({ setPage, usuario }) {
       const opcoes = opcoesEnergetico(produtos);
       if (opcoes.length) { setEscolhaCombo({ combo: p, opcoes }); return; }
     }
+    if (escolha === "normal") escolha = null; // combo como está cadastrado, sem trocar o energético
     if (ehSeletorDose(p)) {
       const opcoes = opcoesDose(p, produtos);
       if (opcoes.length) { setEscolhaDose({ seletor: p, opcoes }); return; }

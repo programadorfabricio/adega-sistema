@@ -33,6 +33,10 @@ export default function EscolherEnergetico({ combo, opcoes, onEscolher, onCancel
         <div style={{ fontWeight: 800, fontSize: 18, color: C.text, marginBottom: 4 }}>⚡ {combo.nome}</div>
         <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Qual energético vai no combo?</div>
         <div style={{ display: "grid", gap: 8, maxHeight: 440, overflowY: "auto", marginBottom: 12 }}>
+          <button type="button" onClick={() => onEscolher("normal")} style={btnOpcao}>
+            <span>Combo normal (sem trocar)</span>
+            <span style={{ color: C.accent }}>{fmt(precoComboComEnergetico(combo.preco, null))}</span>
+          </button>
           {opcoes.filter(o => o.tipo === "2l").map(o => (
             <button key={o.produto.id} type="button"
               onClick={() => onEscolher({ tipo: "2l", produto: o.produto, quantidade: 1 })}
