@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef, useMemo, useDeferredValue } from "react";
-import { VENDER_SEM_ESTOQUE, supabase, C, base, fmt, SCHEMA, semEstoque, CARRINHO_LARGO } from "./shared/constants";
+import { VENDER_SEM_ESTOQUE, veQuantidadeEstoque, supabase, C, base, fmt, SCHEMA, semEstoque, CARRINHO_LARGO } from "./shared/constants";
 import { movimentarEstoque } from "./shared/estoque";
 import TrocoCalculator from "./shared/TrocoCalculator";
 import { useCaixaAberto } from "./Caixa";
@@ -45,7 +45,8 @@ function useBarcodeListener(onScan) {
   }, [onScan]);
 }
 
-export default function VendaRapida({ setPage }) {
+export default function VendaRapida({ setPage, usuario }) {
+  const veQtd = veQuantidadeEstoque(usuario);
   const caixaEstado = useCaixaAberto();
   const [produtos, setProdutos] = useState([]);
   const [carrinho, setCarrinho] = useState([]);
@@ -126,7 +127,7 @@ export default function VendaRapida({ setPage }) {
     if (!semEstoque(p) && !VENDER_SEM_ESTOQUE) {
       const avisar = (msg) => { setScanFeedback({ tipo: "erro", msg }); setTimeout(() => setScanFeedback(null), 4000); };
       if (p.estoque_atual <= 0) return avisar(`${p.nome} está com estoque 0. Lance a quantidade em Estoque → ✏️ Editar.`);
-      if (noCarrinho && noCarrinho.quantidade >= p.estoque_atual) return avisar(`${p.nome}: só tem ${p.estoque_atual} no estoque.`);
+      if (noCarrinho && noCarrinho.quantidade >= p.estoque_atual) return avisar(veQtd ? `${p.nome}: só tem ${p.estoque_atual} no estoque.` : `${p.nome}: não tem mais no estoque.`);
     }
     setCarrinho(c => {
       const ex = c.find(i => i.chave === chave);
@@ -287,7 +288,7 @@ export default function VendaRapida({ setPage }) {
                           {esgotado && <div style={{ position: "absolute", top: 6, right: 8, fontSize: 10, fontWeight: 700, color: "#a855f7", background: "#a855f720", padding: "2px 6px", borderRadius: 4 }}>ESGOTADO</div>}
                           <div style={{ fontSize: 13, fontWeight: 600, color: esgotado ? C.muted : C.text, marginBottom: 2 }}>{p.nome}</div>
                           <div style={{ fontSize: 13, color: esgotado ? C.muted : C.accent, fontWeight: 800 }}>{fmt(p.preco)}</div>
-                          {!livre && <div style={{ fontSize: 11, color: esgotado ? "#a855f7" : disponivelReal <= p.estoque_minimo ? C.red : C.muted, marginTop: 2 }}>disponível: {Math.max(0, disponivelReal)}</div>}
+                          {!livre && veQtd && <div style={{ fontSize: 11, color: esgotado ? "#a855f7" : disponivelReal <= p.estoque_minimo ? C.red : C.muted, marginTop: 2 }}>disponível: {Math.max(0, disponivelReal)}</div>}
                         </button>
                       );
                     })}

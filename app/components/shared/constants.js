@@ -46,6 +46,9 @@ export const PEDIDO_ONLINE = process.env.NEXT_PUBLIC_PEDIDO_ONLINE === "1";
 export const LOGIN_LOJA = process.env.NEXT_PUBLIC_LOGIN_LOJA === "1";
 // Implantação: deixa vender mesmo com estoque 0 (o estoque não fica negativo). Desligar depois da contagem.
 export const VENDER_SEM_ESTOQUE = process.env.NEXT_PUBLIC_VENDER_SEM_ESTOQUE === "1";
+// Atendente não vê a quantidade em estoque (só "ESGOTADO") na Venda Rápida e nas Comandas.
+export const OCULTAR_ESTOQUE_ATENDENTE = process.env.NEXT_PUBLIC_OCULTAR_ESTOQUE === "1";
+export const veQuantidadeEstoque = (usuario) => !(OCULTAR_ESTOQUE_ATENDENTE && usuario?.cargo === "atendente");
 
 const ACCENT = process.env.NEXT_PUBLIC_COR_DESTAQUE || (TEMA === "claro" ? "#d97706" : "#f5c000");
 const hexToRgba = (hex, a) => {

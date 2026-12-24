@@ -178,7 +178,7 @@ export default function App() {
     switch (page) {
       case "dashboard": return <Dashboard setPage={setPage} />;
       case "comandas": return <Comandas usuario={usuario} />;
-      case "venda": return <VendaRapida setPage={setPage} />;
+      case "venda": return <VendaRapida setPage={setPage} usuario={usuario} />;
       case "delivery": return <Delivery />;
       case "caixa": return <Caixa usuario={usuario} />;
       case "estoque": return <Estoque />;

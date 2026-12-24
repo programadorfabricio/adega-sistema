@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { supabase, C, base, fmt, hora, SCHEMA, MARCA, semEstoque, MOSTRAR_HORARIOS, dataHora, VENDER_SEM_ESTOQUE } from "./shared/constants";
+import { supabase, C, base, fmt, hora, SCHEMA, MARCA, semEstoque, MOSTRAR_HORARIOS, dataHora, VENDER_SEM_ESTOQUE, veQuantidadeEstoque } from "./shared/constants";
 import { movimentarEstoque } from "./shared/estoque";
 import EscolherFiado from "./shared/EscolherFiado";
 import EscolherDose, { ehSeletorDose, opcoesDose } from "./shared/EscolherDose";
@@ -309,6 +309,7 @@ function ModalPendurar({ selected, erro, onConfirmar, onCancelar }) {
 const quandoLancou = (d) => new Date(d).toDateString() === new Date().toDateString() ? hora(d) : dataHora(d);
 
 export default function Comandas({ usuario }) {
+  const veQtd = veQuantidadeEstoque(usuario);
   const [comandas, setComandas] = useState([]);
   const [produtos, setProdutos] = useState([]);
   const [escolhaDose, setEscolhaDose] = useState(null);
@@ -902,7 +903,7 @@ export default function Comandas({ usuario }) {
                           {adicionando && ultimoAdicionado === null && <div style={{ position: "absolute", top: 6, right: 8, fontSize: 10, fontWeight: 700, color: C.accent, background: `${C.accent}20`, padding: "2px 6px", borderRadius: 4 }}>...</div>}
                           <div style={{ fontSize: 13, fontWeight: 600, color: esgotado ? C.muted : C.text, marginBottom: 2 }}>{p.nome}</div>
                           <div style={{ fontSize: 13, color: esgotado ? C.muted : C.accent, fontWeight: 800 }}>{fmt(p.preco)}</div>
-                          {!livre && <div style={{ fontSize: 11, color: esgotado ? "#a855f7" : p.estoque_atual <= p.estoque_minimo ? C.red : C.muted, marginTop: 2 }}>estoque: {p.estoque_atual}</div>}
+                          {!livre && veQtd && <div style={{ fontSize: 11, color: esgotado ? "#a855f7" : p.estoque_atual <= p.estoque_minimo ? C.red : C.muted, marginTop: 2 }}>estoque: {p.estoque_atual}</div>}
                         </button>
                       );
                     })}
